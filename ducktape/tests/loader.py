@@ -34,6 +34,16 @@ from ducktape.tests.test import Test
 from ducktape.tests.test_context import TestContext
 
 
+class ParamSubset(dict):
+    """Discovery-symbol params written with a trailing ``*``: matches every test whose params contain these."""
+
+
+def _params_match(test_args: Optional[dict], wanted: dict) -> bool:
+    if isinstance(wanted, ParamSubset):
+        return test_args is not None and all(k in test_args and test_args[k] == v for k, v in wanted.items())
+    return test_args == wanted
+
+
 class LoaderException(Exception):
     pass
 
@@ -229,17 +239,10 @@ class TestLoader(object):
             if len(method_name) > 0:
                 test_context_list = [t for t in test_context_list if t.function_name == method_name]
             if injected_args is not None:
-                if isinstance(injected_args, List):
-
-                    def condition(t):
-                        return t.injected_args in injected_args
-
-                else:
-
-                    def condition(t):
-                        return t.injected_args == injected_args
-
-                test_context_list = filter(condition, test_context_list)
+                wanted = injected_args if isinstance(injected_args, List) else [injected_args]
+                test_context_list = [
+                    t for t in test_context_list if any(_params_match(t.injected_args, w) for w in wanted)
+                ]
 
             listed = list(test_context_list)
             if not listed:
@@ -265,6 +268,8 @@ class TestLoader(object):
             "path/to/directory" -> ("path/to/directory", "", "")
             "path/to/test_file.py" -> ("path/to/test_file.py", "", "")
             "path/to/test_file.py::ClassName.method" -> ("path/to/test_file.py", "ClassName", "method")
+            'path/to/test_file.py::ClassName.method@{"x": 1}' matches only the test whose params are exactly {"x": 1}
+            'path/to/test_file.py::ClassName.method@{"x": 1}*' matches every test whose params include "x": 1
         """
 
         def divide_by_symbol(ds, symbol):
@@ -284,10 +289,17 @@ class TestLoader(object):
             if injected_args_str:
                 if self.injected_args:
                     raise LoaderException("Cannot use both global and per-method test parameters")
+                subset = injected_args_str.endswith("*")
+                params_json = injected_args_str[:-1] if subset else injected_args_str
                 try:
-                    injected_args = json.loads(injected_args_str)
+                    injected_args = json.loads(params_json)
                 except Exception as e:
                     raise LoaderException("Invalid discovery symbol: cannot parse params: " + injected_args_str) from e
+                if subset:
+                    if isinstance(injected_args, list):
+                        injected_args = [ParamSubset(a) for a in injected_args]
+                    else:
+                        injected_args = ParamSubset(injected_args)
             else:
                 injected_args = None
         else:

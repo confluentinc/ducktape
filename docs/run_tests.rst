@@ -18,6 +18,11 @@ You can optionally specify a specific set of parameters for tests with ``@parame
     ducktape <path_to_test>[::SomeTestClass[.test_method]]      # e.g. ducktape dir/tests/my_test.py::TestA.test_a
     ducktape <path_to_test>[::TestClass[.method[@params_json]]] # e.g. ducktape 'dir/tests/my_test.py::TestA.test_a@{"x": 100}'
 
+Params must match a test's params exactly. End them with ``*`` to select every test whose params include the given
+ones, whatever its other params::
+
+    ducktape 'dir/tests/my_test.py::TestA.test_a@{"x": 100}*'  # every test_a variant with x=100
+
 
 Excluding Tests
 ===============
@@ -41,6 +46,7 @@ via YAML file
         - ./my_tests_dir/  # paths are relative to the test suite file location
         - ./another_tests_dir/test_file.py::TestClass.test_method  # same syntax as passing tests directly to ducktape
         - './another_tests_dir/test_file.py::TestClass.parametrized_method@{"x": 100}'  # params are supported too
+        - './another_tests_dir/test_file.py::TestClass.parametrized_method@{"x": 100}*'  # every variant with x=100
         - ./third_tests_dir/prefix_*.py  # basic globs are supported (* and ? characters)
 
     # each YAML file can contain one or more test suites:

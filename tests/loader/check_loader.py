@@ -492,6 +492,39 @@ class CheckTestLoader(object):
         with pytest.raises(LoaderException, match="Cannot use both"):
             loader.load(included)
 
+    def check_test_loader_with_subset_params(self):
+        loader = TestLoader(self.SESSION_CONTEXT, logger=Mock())
+        included = [os.path.join(discover_dir(), 'test_decorated.py::TestMatrix.test_thing@{"x": 1}*')]
+        tests = loader.load(included)
+        # TestMatrix.test_thing has x in [1, 2] and 4 values of y
+        assert len(tests) == 4
+        assert all(t.injected_args["x"] == 1 for t in tests)
+
+    def check_test_loader_partial_params_without_star_match_nothing(self):
+        loader = TestLoader(self.SESSION_CONTEXT, logger=Mock())
+        included = [os.path.join(discover_dir(), 'test_decorated.py::TestMatrix.test_thing@{"x": 1}')]
+        with pytest.raises(LoaderException, match="No tests to run"):
+            loader.load(included)
+
+    def check_test_loader_with_subset_params_list(self):
+        loader = TestLoader(self.SESSION_CONTEXT, logger=Mock())
+        params = '[{"x": 1, "y": "I\'m"}, {"y": "matrix!"}]'
+        included = [os.path.join(discover_dir(), "test_decorated.py::TestMatrix.test_thing@{}*".format(params))]
+        tests = loader.load(included)
+        injected_args = [t.injected_args for t in tests]
+        assert len(tests) == 3
+        assert {"x": 1, "y": "I'm"} in injected_args
+        assert {"x": 1, "y": "matrix!"} in injected_args
+        assert {"x": 2, "y": "matrix!"} in injected_args
+
+    def check_test_loader_exclude_with_subset_params(self):
+        loader = TestLoader(self.SESSION_CONTEXT, logger=Mock())
+        included = [os.path.join(discover_dir(), "test_decorated.py::TestMatrix")]
+        excluded = [os.path.join(discover_dir(), 'test_decorated.py::TestMatrix.test_thing@{"y": "test "}*')]
+        tests = loader.load(included, excluded)
+        assert len(tests) == 6
+        assert all(t.injected_args["y"] != "test " for t in tests)
+
     def check_test_loader_raises_on_params_not_found(self):
         loader = TestLoader(self.SESSION_CONTEXT, logger=Mock())
         # parameter syntax is valid, but there is no such parameter defined in the test annotation in the code
