@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from ducktape.tests.loader import TestLoader, LoaderException, _requests_session
+from ducktape.tests.loader import TestLoader, LoaderException, ParamSubset, _params_match, _requests_session
 
 import tests.ducktape_mock
 
@@ -525,8 +525,40 @@ class CheckTestLoader(object):
         assert len(tests) == 6
         assert all(t.injected_args["y"] != "test " for t in tests)
 
-    @pytest.mark.parametrize("params", ['""*', "null*", "[1]*", '[{"x": 1}, 2]*'])
-    def check_test_loader_raises_on_subset_params_not_objects(self, params):
+    def check_test_loader_subset_params_skip_tests_missing_a_key(self):
+        loader = TestLoader(self.SESSION_CONTEXT, logger=Mock())
+        # test_single_decorator's only param is x
+        included = [
+            os.path.join(discover_dir(), 'test_decorated.py::TestParametrized.test_single_decorator@{"y": "hi"}*')
+        ]
+        with pytest.raises(LoaderException, match="No tests to run"):
+            loader.load(included)
+
+    def check_test_loader_subset_params_skip_tests_without_params(self):
+        loader = TestLoader(self.SESSION_CONTEXT, logger=Mock())
+        included = [os.path.join(discover_dir(), 'test_a.py::TestA.test_a@{"x": 1}*')]
+        with pytest.raises(LoaderException, match="No tests to run"):
+            loader.load(included)
+
+    def check_test_loader_subset_params_in_test_suite(self):
+        loader = TestLoader(self.SESSION_CONTEXT, logger=Mock())
+        tests = loader.load([os.path.join(discover_dir(), "test_suite_subset_params.yml")])
+        assert sorted(t.injected_args["y"] for t in tests) == [" a ", "I'm", "matrix!"]
+        assert all(t.injected_args["x"] == 1 for t in tests)
+
+    @pytest.mark.parametrize(
+        ["test_args", "matches"],
+        [
+            ({"a": 1, "b": 2, "c": 3}, True),
+            ({"a": 1, "b": 0, "c": 3}, False),
+            ({"a": 1, "c": 3}, False),
+        ],
+    )
+    def check_params_match_subset_with_several_keys(self, test_args, matches):
+        assert _params_match(test_args, ParamSubset({"a": 1, "b": 2})) is matches
+
+    @pytest.mark.parametrize("params", ['""*', "null*", "{}*", "[]*", '[{"x": 1}, 2]*'])
+    def check_test_loader_raises_on_invalid_subset_params(self, params):
         loader = TestLoader(self.SESSION_CONTEXT, logger=Mock())
         included = [os.path.join(discover_dir(), "test_decorated.py::TestMatrix.test_thing@" + params)]
         with pytest.raises(LoaderException, match="Invalid discovery symbol"):

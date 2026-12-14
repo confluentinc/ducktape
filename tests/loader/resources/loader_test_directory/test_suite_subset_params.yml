@@ -1,0 +1,7 @@
+test_suite_subset_params:
+  included:
+    - 'test_decorated.py::TestMatrix.test_thing@{"x": 1}*'  # 4 tests
+  excluded:
+    - 'test_decorated.py::TestMatrix.test_thing@{"y": "test "}*'  # drops 1
+
+# total: 3 tests

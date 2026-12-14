@@ -35,7 +35,10 @@ from ducktape.tests.test_context import TestContext
 
 
 class ParamSubset(dict):
-    """Discovery-symbol params written with a trailing ``*``: matches every test whose params contain these."""
+    """Discovery-symbol params written with a trailing ``*``: matches every test whose top-level params contain these."""
+
+    def __repr__(self) -> str:
+        return super().__repr__() + "*"
 
 
 def _params_match(test_args: Optional[dict], wanted: dict) -> bool:
@@ -259,17 +262,16 @@ class TestLoader(object):
         """Parse a single 'discovery symbol'
 
         :param discovery_symbol: a symbol used to target test(s).
-            Looks like: <path/to/file_or_directory>[::<ClassName>[.method_name]]
-        :return tuple of form (directory, module.py, cls_name, function_name)
+            Looks like: <path/to/file_or_directory>[::<ClassName>[.method_name[@params_json[*]]]]
+        :return tuple of form (directory_or_file, cls_name, function_name, injected_args)
 
         :raise LoaderException if it can't be parsed
 
         Examples:
-            "path/to/directory" -> ("path/to/directory", "", "")
-            "path/to/test_file.py" -> ("path/to/test_file.py", "", "")
-            "path/to/test_file.py::ClassName.method" -> ("path/to/test_file.py", "ClassName", "method")
-            'path/to/test_file.py::ClassName.method@{"x": 1}' matches only the test whose params are exactly {"x": 1}
-            'path/to/test_file.py::ClassName.method@{"x": 1}*' matches every test whose params include "x": 1
+            "path/to/directory" -> ("path/to/directory", "", "", None)
+            "path/to/test_file.py::ClassName.method" -> ("path/to/test_file.py", "ClassName", "method", None)
+            'path/to/test_file.py::ClassName.method@{"x": 1}' -> (..., "method", {"x": 1})
+            'path/to/test_file.py::ClassName.method@{"x": 1}*' -> (..., "method", ParamSubset({"x": 1}))
         """
 
         def divide_by_symbol(ds, symbol):
@@ -297,9 +299,9 @@ class TestLoader(object):
                     raise LoaderException("Invalid discovery symbol: cannot parse params: " + injected_args_str) from e
                 if subset:
                     sets = injected_args if isinstance(injected_args, list) else [injected_args]
-                    if not all(isinstance(a, dict) for a in sets):
+                    if not sets or not all(isinstance(a, dict) and a for a in sets):
                         raise LoaderException(
-                            "Invalid discovery symbol: params ending in * must be an object or a list of objects: "
+                            "Invalid discovery symbol: params ending in * must be a non-empty object or list of them: "
                             + injected_args_str
                         )
                     subsets = [ParamSubset(a) for a in sets]

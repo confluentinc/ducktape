@@ -18,10 +18,12 @@ You can optionally specify a specific set of parameters for tests with ``@parame
     ducktape <path_to_test>[::SomeTestClass[.test_method]]      # e.g. ducktape dir/tests/my_test.py::TestA.test_a
     ducktape <path_to_test>[::TestClass[.method[@params_json]]] # e.g. ducktape 'dir/tests/my_test.py::TestA.test_a@{"x": 100}'
 
-Params must match a test's params exactly. End them with ``*`` to select every test whose params include the given
-ones, whatever its other params::
+Params must match a test's params exactly. End them with ``*`` to select every test whose params include all the
+given top-level keys with equal values, whatever its other params. A test with no params never matches. The ``*`` is
+not a glob and only follows ``@params``::
 
-    ducktape 'dir/tests/my_test.py::TestA.test_a@{"x": 100}*'  # every test_a variant with x=100
+    ducktape 'dir/tests/my_test.py::TestA.test_a@{"x": 100}*'           # every test_a variant with x=100
+    ducktape 'dir/tests/my_test.py::TestA.test_a@{"x": 100, "y": 2}*'   # every variant with x=100 and y=2
 
 
 Excluding Tests
