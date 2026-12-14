@@ -296,10 +296,14 @@ class TestLoader(object):
                 except Exception as e:
                     raise LoaderException("Invalid discovery symbol: cannot parse params: " + injected_args_str) from e
                 if subset:
-                    if isinstance(injected_args, list):
-                        injected_args = [ParamSubset(a) for a in injected_args]
-                    else:
-                        injected_args = ParamSubset(injected_args)
+                    sets = injected_args if isinstance(injected_args, list) else [injected_args]
+                    if not all(isinstance(a, dict) for a in sets):
+                        raise LoaderException(
+                            "Invalid discovery symbol: params ending in * must be an object or a list of objects: "
+                            + injected_args_str
+                        )
+                    subsets = [ParamSubset(a) for a in sets]
+                    injected_args = subsets if isinstance(injected_args, list) else subsets[0]
             else:
                 injected_args = None
         else:

@@ -525,6 +525,13 @@ class CheckTestLoader(object):
         assert len(tests) == 6
         assert all(t.injected_args["y"] != "test " for t in tests)
 
+    @pytest.mark.parametrize("params", ['""*', "null*", "[1]*", '[{"x": 1}, 2]*'])
+    def check_test_loader_raises_on_subset_params_not_objects(self, params):
+        loader = TestLoader(self.SESSION_CONTEXT, logger=Mock())
+        included = [os.path.join(discover_dir(), "test_decorated.py::TestMatrix.test_thing@" + params)]
+        with pytest.raises(LoaderException, match="Invalid discovery symbol"):
+            loader.load(included)
+
     def check_test_loader_raises_on_params_not_found(self):
         loader = TestLoader(self.SESSION_CONTEXT, logger=Mock())
         # parameter syntax is valid, but there is no such parameter defined in the test annotation in the code
